@@ -6,6 +6,7 @@ export const useModbusStore = defineStore('modbus', () => {
   const devices = ref<Device[]>([])
   const alarms = ref<Alarm[]>([])
   const historyData = ref<Record<string, { time: number[]; values: number[] }>>({})
+  const onlineHistory = ref<Record<string, { time: number[]; online: boolean[] }>>({})
   const isPolling = ref(false)
   const pollInterval = ref(1000)
   const selectedDevice = ref<Device | null>(null)
@@ -51,6 +52,14 @@ export const useModbusStore = defineStore('modbus', () => {
 
   function simulatePoll() {
     for (const dev of devices.value) {
+      const onlineKey = dev.id
+      if (!onlineHistory.value[onlineKey]) onlineHistory.value[onlineKey] = { time: [], online: [] }
+      onlineHistory.value[onlineKey].time.push(Date.now())
+      onlineHistory.value[onlineKey].online.push(dev.online)
+      if (onlineHistory.value[onlineKey].time.length > 100) {
+        onlineHistory.value[onlineKey].time.shift()
+        onlineHistory.value[onlineKey].online.shift()
+      }
       if (!dev.online) continue
       for (const reg of dev.registers) {
         if (typeof reg.value === 'number') {
@@ -91,7 +100,7 @@ export const useModbusStore = defineStore('modbus', () => {
   }
 
   return {
-    devices, alarms, historyData, isPolling, pollInterval, selectedDevice,
+    devices, alarms, historyData, onlineHistory, isPolling, pollInterval, selectedDevice,
     criticalAlarms, onlineDevices,
     initMockDevices, simulatePoll, acknowledgeAlarm, toggleDevice
   }
